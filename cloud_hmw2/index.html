@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud To-Do App</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(120deg, #00d47f, #398739);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .app {
+      background: white;
+      width: min(560px, 92vw);
+      margin-top: 60px;
+      padding: 28px 32px;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+    h1 { margin: 0 0 4px; color: #6ba1d8; }
+    .sub { margin: 0 0 20px; color: #667; font-size: 0.9rem; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; padding: 10px; font-size: 1rem; border: 1px solid #ccd; border-radius: 8px; }
+    button { padding: 10px 16px; font-size: 1rem; border: 0; border-radius: 8px; background: #0078D4; color: white; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 20px 0 0; }
+    li { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #eef; }
+    li span { flex: 1; }
+    li.done span { text-decoration: line-through; color: #99a; }
+    li input[type="checkbox"] { width: 18px; height: 18px; flex: none; }
+    .delete { background: none; color: #e97467; padding: 4px 8px; font-size: 1.1rem; }
+    #status { margin-top: 14px; font-size: 0.85rem; color: #667; min-height: 1.2em; }
+    #status.error { color: #c02bac; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Cloud Homework-2</h1>
+    <p class="sub">Browser → Vercel function (/api/todos) → Supabase database</p>
+ 
+    <form id="form">
+      <input id="text" placeholder="New task..." maxlength="200" autocomplete="off" required>
+      <button type="submit">Add</button>
+    </form>
+ 
+    <ul id="list"></ul>
+    <p id="status"></p>
+  </div>
+ 
+  <script>
+    const API = "/api/todos";   // same website, so no full URL is needed
+    const list = document.getElementById("list");
+    const statusLine = document.getElementById("status");
+ 
+    function showStatus(message, isError = false) {
+      statusLine.textContent = message;
+      statusLine.className = isError ? "error" : "";
+    }
+ 
+    // Send a request to our API and return the JSON answer (or throw the error message)
+    async function callApi(method, body, query = "") {
+      const options = { method, headers: {} };
+      if (body) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);       // JavaScript object → JSON text
+      }
+      const res = await fetch(API + query, options);
+      const data = await res.json();               // JSON text → JavaScript object
+      if (!res.ok) throw new Error(data.error || "HTTP " + res.status);
+      return data;
+    }
+ 
+    // GET: load every todo and draw the list
+    async function loadTodos() {
+      try {
+        const todos = await callApi("GET");
+        list.innerHTML = "";
+        todos.forEach(addToList);
+        showStatus(todos.length + " task(s) loaded from the cloud database");
+      } catch (err) {
+        showStatus("Could not load tasks: " + err.message, true);
+      }
+    }
+ 
+    // Draw one todo as a list item
+    function addToList(todo) {
+      const li = document.createElement("li");
+      if (todo.done) li.classList.add("done");
+ 
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = todo.done;
+      box.onchange = () => toggleTodo(todo.id, box.checked, li);
+ 
+      const span = document.createElement("span");
+      span.textContent = todo.text;                // textContent, never innerHTML, for user text
+ 
+      const del = document.createElement("button");
+      del.className = "delete";
+      del.title = "Delete";
+      del.textContent = "✕";
+      del.onclick = () => deleteTodo(todo.id, li);
+ 
+      li.append(box, span, del);
+      list.appendChild(li);
+    }
+ 
+    // POST: add a new todo
+    document.getElementById("form").addEventListener("submit", async (event) => {
+      event.preventDefault();                      // stop the page from reloading
+      const input = document.getElementById("text");
+      try {
+        const todo = await callApi("POST", { text: input.value });
+        addToList(todo);
+        input.value = "";
+        showStatus("Saved: " + todo.text);
+      } catch (err) {
+        showStatus("Could not save: " + err.message, true);
+      }
+    });
+ 
+    // PATCH: tick or untick a todo
+    async function toggleTodo(id, done, li) {
+      try {
+        await callApi("PATCH", { id, done });
+        li.classList.toggle("done", done);
+        showStatus(done ? "Marked as done" : "Marked as not done");
+      } catch (err) {
+        showStatus("Could not update: " + err.message, true);
+      }
+    }
+ 
+    // DELETE: remove a todo
+    async function deleteTodo(id, li) {
+      try {
+        await callApi("DELETE", null, "?id=" + encodeURIComponent(id));
+        li.remove();
+        showStatus("Deleted");
+      } catch (err) {
+        showStatus("Could not delete: " + err.message, true);
+      }
+    }
+ 
+    loadTodos();
+  </script>
+</body>
+</html>
